@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>dinamica goleadore 15-10-10</title>
+  <style>
+    :root{
+      --bg:#ffffff; --text:#0f172a; --muted:#64748b; --card:#f7f8fb; --line:#e5e7eb;
+      --accent:#7c3aed; --accent-soft:#f3e8ff; --gold:#f59e0b;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,Segoe UI,Roboto,Arial}
+    header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;z-index:5}
+    h1{font-size:18px;margin:0;text-transform:lowercase}
+    .sub{color:var(--muted);font-size:12px}
+
+    .wrap{padding:10px;display:grid;gap:10px;grid-template-columns:1fr}
+    @media(min-width:900px){ .wrap{grid-template-columns:1fr 360px} }
+
+    .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .pill{padding:4px 10px;border-radius:999px;background:#f1f5f9;border:1px solid var(--line);font-size:12px;color:#0f172a}
+    .btn{appearance:none;border:1px solid var(--line);background:#f8fafc;color:#0f172a;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:700}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+
+    /* Grid 3x5 móvil (5x3 desktop) */
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    @media(min-width:900px){ .grid{grid-template-columns:repeat(5,1fr);} }
+
+    .tile{background:var(--card);border:2px solid #cbd5e1;border-radius:14px;padding:8px;position:relative;cursor:pointer;min-height:120px}
+    .tile.confirmed{border-color:var(--accent)}
+    .badge{position:absolute;top:6px;left:6px;background:#111827;color:#fff;font-weight:900;font-size:16px;padding:2px 6px;border-radius:8px;opacity:.95}
+    .tile .name{width:100%;margin-top:36px;padding:8px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a}
+    .tile .confirm{margin-top:6px;width:100%;border:1px solid var(--accent);background:var(--accent-soft);color:#4c1d95;border-radius:8px;padding:6px 8px;font-weight:700}
+    .tile.confirmed .confirm{background:var(--accent);color:#fff}
+
+    .imgWrap{position:absolute;top:6px;right:6px;width:44px;height:44px;border-radius:8px;border:1px solid #cbd5e1;overflow:hidden;background:#fff}
+    .imgWrap img{width:100%;height:100%;object-fit:cover}
+
+    .dots{display:flex;gap:4px;margin-top:6px}
+    .dot{width:12px;height:12px;border-radius:999px;border:2px solid #cbd5e1;background:#fff}
+    .dot.filled{background:#0ea5e9;border-color:#0ea5e9}
+    .ribbon{position:absolute;top:6px;right:56px;background:#e2e8f0;color:#111827;font-size:11px;padding:2px 6px;border-radius:999px;border:1px solid #cbd5e1}
+    .ribbon.win{background:#dcfce7;border-color:#86efac;color:#065f46}
+    .ribbon.side{background:#fef3c7;border-color:#fde68a;color:#92400e}
+
+    /* Tótem borde dorado */
+    @keyframes glowGold { 0%{box-shadow:0 0 0 0 rgba(245,158,11,.0)} 50%{box-shadow:0 0 0 3px rgba(245,158,11,.4)} 100%{box-shadow:0 0 0 0 rgba(245,158,11,.0)} }
+    .totemGlow{ border-color:#fbbf24 !important; animation: glowGold 1.2s ease-in-out infinite; }
+
+    /* Barra de progreso del pozo (solo visual) */
+    .progressWrap{position:relative;height:14px;background:#f1f5f9;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+    .progressInner{height:100%;width:0;background:linear-gradient(90deg,#60a5fa,#34d399,#f59e0b);transition:width .4s ease}
+    .progressWrap.full{box-shadow:0 0 0 3px rgba(99,102,241,.25),0 0 24px rgba(250,204,21,.45)}
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>dinamica goleadore 15-10-10</h1>
+      <div class="sub">con tótem (bonus al ganador)</div>
+      <div class="sub" style="margin-top:4px">
+        <span>Precio:
+          <select id="priceSel" style="border:0;background:transparent;font-weight:700">
+            <option value="3" selected>3 panes</option>
+            <option value="5">5 panes</option>
+            <option value="10">10 panes</option>
+            <option value="15">15 panes</option>
+          </select>
+        </span>
+        <span class="pill" id="payoutLabel">Pagos: 15/10/10 • Bonus tótem +2</span>
+      </div>
+    </div>
+    <div class="row" style="min-width:320px">
+      <div style="flex:1">
+        <div class="sub" style="font-size:11px;margin-bottom:4px">Progreso del pozo</div>
+        <div class="progressWrap" id="progressWrap"><div class="progressInner" id="progressInner"></div></div>
+      </div>
+      <span class="pill" id="potLabel">Pozo: <b id="potAmount">0</b> panes</span>
+      <span class="pill">Rondas: <b id="rounds">0</b></span>
+      <span class="pill" id="totemBadge" style="display:none"></span>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- Tablero -->
+    <section class="panel">
+      <div class="row">
+        <span class="pill" id="sold">Confirmadas: 0/15</span>
+        <button id="btnTotem" class="btn" disabled>Elegir Tótem</button>
+        <button id="btnResetRound" class="btn" disabled>Limpiar Ronda</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <!-- Boletos -->
+    <section class="panel">
+      <div class="row"><b>Boletos acumulados (hasta 5 rondas)</b></div>
+      <table style="margin-top:6px;width:100%">
+        <thead><tr><th>Jugador</th><th>Boletos</th><th></th></tr></thead>
+        <tbody id="players"></tbody>
+      </table>
+      <div class="row" style="margin-top:8px">
+        <input id="playerName" class="name" placeholder="Agregar jugador manual" style="flex:1;border:1px solid #cbd5e1;padding:8px;border-radius:8px">
+        <input id="playerTickets" type="number" min="0" step="1" placeholder="Boletos" style="width:120px;border:1px solid #cbd5e1;padding:8px;border-radius:8px">
+        <button id="addPlayer" class="btn">Añadir</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="btnDraw" class="btn">Sortear 1 ganador</button>
+      </div>
+      <div id="winners" class="row" style="margin-top:8px"></div>
+    </section>
+
+    <!-- Log -->
+    <section class="panel">
+      <table style="width:100%">
+        <thead><tr><th>#</th><th>Tótem</th><th>Ganador</th><th>Pagos</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    // ====== CONFIG ======
+    const animals = ["Cerdo","Toro","Gallo","Oveja","Pez"]; // 5 tipos, 3 casillas c/u
+    const imageMap = Array.from({length:15}, (_,i)=>`F${i+1}.png`); // F1..F15 en misma carpeta
+
+    // Estado principal
+    let rounds=0, totem=null, finished=false;
+
+    // Textos dinámicos de pagos
+    let price=3; let payW=15, payS=10; 
+    let potPerRound=2; // aporte real al pozo por ronda según precio
+    let bonusTotem=2;  // = potPerRound
+
+    // Pozo (número) y barra (pasos visuales independientes)
+    let potAmount=0; // monto acumulado real
+    let barSteps=0;  // 0..5, siempre avanza cada ronda para feedback visual
+
+    // Tiles
+    const tiles=[]; // 15 casillas = 3 por animal
+    animals.forEach(a=>{ for(let i=1;i<=3;i++){ tiles.push({ id:`${a}-${i}`, animal:a, name:"", confirmed:false, progress:0, won:false, side:false, img:null }); } });
+    tiles.forEach((t,idx)=>{ t.img = imageMap[idx]; });
+
+    // ====== DOM ======
+    const el={
+      grid:document.getElementById('grid'), sold:document.getElementById('sold'), rounds:document.getElementById('rounds'),
+      btnTotem:document.getElementById('btnTotem'), btnResetRound:document.getElementById('btnResetRound'), log:document.getElementById('log'), totemBadge:document.getElementById('totemBadge'),
+      progressWrap:document.getElementById('progressWrap'), progressInner:document.getElementById('progressInner'),
+      players:document.getElementById('players'), playerName:document.getElementById('playerName'), playerTickets:document.getElementById('playerTickets'), addPlayer:document.getElementById('addPlayer'), btnDraw:document.getElementById('btnDraw'), winners:document.getElementById('winners'),
+      priceSel:document.getElementById('priceSel'), payoutLabel:document.getElementById('payoutLabel'),
+      potAmount:document.getElementById('potAmount')
+    };
+
+    const players=[]; // {name,tickets}
+
+    // ====== RENDER ======
+    function renderGrid(){
+      el.grid.innerHTML='';
+      tiles.forEach((t,idx)=>{
+        const card=document.createElement('div'); card.className='tile';
+        if(t.confirmed) card.classList.add('confirmed');
+        if(totem && t.animal===totem) card.classList.add('totemGlow');
+        card.addEventListener('click',()=>{ if(!t.confirmed||finished) return; advance(t); });
+
+        const badge=document.createElement('div'); badge.className='badge'; badge.textContent = (idx+1).toString().padStart(2,'0'); card.appendChild(badge);
+
+        const input=document.createElement('input'); input.className='name'; input.placeholder='Nombre'; input.value=t.name; input.oninput=()=>{ t.name=input.value; }; 
+        input.onclick=(e)=>e.stopPropagation(); input.onfocus=(e)=>e.stopPropagation();
+        card.appendChild(input);
+
+        const confirm=document.createElement('button'); confirm.className='confirm'; confirm.textContent=t.confirmed? 'Confirmado' : 'Confirmar pago'; confirm.onclick=(e)=>{ e.stopPropagation(); confirmSlot(t,card,confirm); }; card.appendChild(confirm);
+
+        const dots=document.createElement('div'); dots.className='dots'; for(let i=0;i<5;i++){ const d=document.createElement('div'); d.className='dot'+(i<t.progress?' filled':''); dots.appendChild(d); } card.appendChild(dots);
+
+        const iw=document.createElement('div'); iw.className='imgWrap'; const im=document.createElement('img'); if(t.img) im.src=t.img; iw.appendChild(im); card.appendChild(iw);
+
+        if(t.won){ const r=document.createElement('div'); r.className='ribbon win'; r.textContent=`${payW} panes`; card.appendChild(r);} else if(t.side){ const r=document.createElement('div'); r.className='ribbon side'; r.textContent=`${payS} panes`; card.appendChild(r);}
+
+        el.grid.appendChild(card);
+      });
+      updateStatus();
+    }
+
+    function updateStatus(){
+      const confirmedCount = tiles.filter(x=>x.confirmed).length;
+      el.sold.textContent = `Confirmadas: ${confirmedCount}/15`;
+      el.btnTotem.disabled = !(confirmedCount===15 && !totem && !finished);
+      el.btnResetRound.disabled = !finished;
+    }
+
+    // ====== PROGRESO POZO ======
+    function updateProgressBar(){
+      const pct = Math.min(100, (barSteps/5)*100);
+      el.progressInner.style.width = pct+"%";
+      const intensity = barSteps/5;
+      el.progressWrap.style.boxShadow = intensity>0 ? `0 0 0 ${2+6*intensity}px rgba(99,102,241,${0.15+0.25*intensity}), 0 0 ${6+22*intensity}px rgba(250,204,21,${0.10+0.35*intensity})` : 'none';
+      if (barSteps===5){ el.progressWrap.classList.add('full'); } else { el.progressWrap.classList.remove('full'); }
+      // número visible del pozo
+      el.potAmount.textContent = potAmount.toString();
+    }
+
+    // ====== LÓGICA ======
+    function confirmSlot(tile,card,btn){
+      if(!tile.name.trim()) { alert('Escribe el nombre antes de confirmar.'); return; }
+      if(tile.confirmed) return;
+      tile.confirmed = true; btn.textContent='Confirmado'; card.classList.add('confirmed');
+      addTickets(tile.name,1,false); renderPlayers(); updateStatus();
+    }
+
+    function advance(tile){
+      if(!tile.confirmed || finished) return;
+      tile.progress = Math.min(5, tile.progress+1);
+      renderGrid();
+      if(tile.progress===5){ endRound(tile); }
+    }
+
+    function peersSameAnimal(target){ return tiles.filter(t=> t.animal===target.animal && t!==target); }
+
+    function endRound(winner){
+      finished = true; rounds += 1; if(barSteps<5) barSteps += 1; // barra siempre avanza
+
+      // si NO gana tótem, el pozo sube; si gana tótem, NO sube y el bonus se refleja solo en el texto de pagos
+      const isTotemWin = !!(totem && winner.animal===totem);
+      if (!isTotemWin) { potAmount += potPerRound; }
+
+      updateProgressBar();
+
+      winner.won = true; const peers = peersSameAnimal(winner); peers.forEach(t=> t.side = true);
+      const namesPeers = peers.map(p=> p.name && p.confirmed ? p.name : '—');
+      const winnerPayDisplay = isTotemWin ? (payW + bonusTotem) : payW;
+      const pagosTxt = `${winnerPayDisplay} al ganador / ${payS} (${namesPeers.join(', ')})`;
+      const tr=document.createElement('tr'); tr.innerHTML = `<td>${rounds}</td><td>${totem||'—'}</td><td>${winner.animal} (${winner.name||'—'})</td><td>${pagosTxt}</td>`; el.log.appendChild(tr);
+      el.rounds.textContent = rounds;
+      updateStatus();
+      renderGrid();
+    }
+
+    function chooseTotem(){
+      totem = animals[Math.floor(Math.random()*animals.length)];
+      el.totemBadge.style.display='inline-block';
+      el.totemBadge.textContent = `Tótem: ${totem}`;
+      renderGrid();
+    }
+
+    function resetRound(){
+      tiles.forEach(t=>{ t.name=''; t.confirmed=false; t.progress=0; t.won=false; t.side=false; });
+      finished=false; totem=null; el.totemBadge.style.display='none';
+      renderGrid();
+    }
+
+    // ====== BOLETOS ======
+    function addTickets(name,qty,rerender=true){ const key=name.trim(); if(!key) return; const f = players.find(p=>p.name.toLowerCase()===key.toLowerCase()); if(f) f.tickets += qty; else players.push({name:key, tickets:qty}); if(rerender) renderPlayers(); }
+    function renderPlayers(){ el.players.innerHTML=''; players.forEach((p,i)=>{ const tr=document.createElement('tr'); tr.innerHTML = `<td>${p.name}</td><td>${p.tickets}</td>`; const td=document.createElement('td'); const del=document.createElement('button'); del.className='btn'; del.textContent='Eliminar'; del.onclick=()=>{ players.splice(i,1); renderPlayers(); }; td.appendChild(del); tr.appendChild(td); el.players.appendChild(tr); }); }
+    function weightedPickOne(pool){ const total=pool.reduce((a,b)=>a+b.tickets,0); if(total<=0) return null; let r=Math.random()*total; for(const p of pool){ if(r<p.tickets) return p.name; r-=p.tickets;} return null; }
+    function drawWinners(){ const total = players.reduce((a,b)=>a+b.tickets,0); if(total===0) return alert('No hay boletos.'); const pool = players.map(p=>({...p})); const name = weightedPickOne(pool); el.winners.innerHTML = `<span class="pill">Ganador del Pozo: <b>${name}</b></span>`; players.splice(0, players.length); renderPlayers(); potAmount = 0; barSteps = 0; updateProgressBar(); }
+
+    // ====== EVENTOS ======
+    el.btnTotem.onclick = chooseTotem; el.btnResetRound.onclick = resetRound; el.addPlayer.onclick = ()=>{ const n=el.playerName.value.trim(); const t=parseInt(el.playerTickets.value||'0',10); if(!n||t<=0) return; addTickets(n,t); el.playerName.value=''; el.playerTickets.value=''; }; el.btnDraw.onclick = drawWinners;
+
+    // Cambiar SOLO textos (pagos/bonus) + parámetros del pozo al variar precio
+    el.priceSel.onchange = ()=>{
+      price = parseInt(el.priceSel.value,10);
+      const k = price/3;
+      payW = Math.round(15*k);
+      payS = Math.round(10*k);
+      potPerRound = (price===3?2: price===5?3: price===10?5: 7);
+      bonusTotem = potPerRound;
+      document.getElementById('payoutLabel').textContent = `Pagos: ${payW}/${payS}/${payS} • Bonus tótem +${bonusTotem}`;
+      renderGrid();
+    };
+
+    // init
+    renderGrid();
+    updateProgressBar();
+  </script>
+</body>
+</html>
